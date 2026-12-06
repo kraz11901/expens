@@ -76,6 +76,7 @@ textarea.fld{font-size:13px;margin-bottom:8px}
 .dl{color:var(--exp)}
 #fm{margin:8px 0 0;color:var(--exp);font-size:14px}
 .note{margin:0 16px 8px;padding:10px 12px;border-radius:10px;background:var(--card);font-size:14px}
+.bnr{display:flex;flex-direction:column;gap:10px;margin-bottom:12px;border:1px solid var(--blue)}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -105,10 +106,17 @@ const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 let bad=false,S={items:[],cats:{e:['Продукты','Рестораны и кафе','Для дома','Аптека','Транспорт','Другое'],i:['Зарплата','Другое']},cur:'₴'};
 try{
   const r=localStorage.getItem(K);
-  if(r){const o=JSON.parse(r);S.items=Array.isArray(o.items)?o.items:[];if(o.cats&&Array.isArray(o.cats.e)&&Array.isArray(o.cats.i))S.cats=o.cats;if(typeof o.cur==='string')S.cur=o.cur}
+  if(r){const o=JSON.parse(r);S.items=Array.isArray(o.items)?o.items:[];if(o.cats&&Array.isArray(o.cats.e)&&Array.isArray(o.cats.i))S.cats=o.cats;if(typeof o.cur==='string')S.cur=o.cur;S.bk=o.bk||'';S.bk0=o.bk0||'';S.snz=o.snz||''}
   else{const p=localStorage.getItem('expenses.v1');if(p){const a=JSON.parse(p);if(Array.isArray(a))S.items=a.map(x=>({id:x.id,t:'e',amt:x.amt,cat:x.cat,note:x.note||'',date:x.date}))}}
 }catch(e){bad=true}
 const save=()=>{if(bad)return;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+S.bk=S.bk||'';S.bk0=S.bk0||iso(new Date());S.snz=S.snz||'';save();
+const dayN=s=>Math.floor(Date.parse(s+'T00:00:00Z')/864e5);
+const addDays=(s,n)=>iso(new Date(Date.parse(s+'T12:00:00')+n*864e5));
+const due=()=>{const t=iso(new Date());return S.items.length>0&&dayN(t)-dayN(S.bk||S.bk0)>=30&&(!S.snz||t>=S.snz)};
+const bkText=()=>'Последняя копия: '+(S.bk?S.bk.split('-').reverse().join('.'):'ещё не делали')+'. Напоминание появится раз в месяц.';
+const mark=v=>{if(v.trim()[0]=='['){S.bk=iso(new Date());S.snz='';save();const n=$('#lbk');if(n)n.textContent=bkText()}};
+const bn=()=>due()?'<div class="note bnr"><span>Прошёл месяц с последней резервной копии. Сохраните её, чтобы не потерять записи.</span><div class="row"><button class="sec" data-a="bk">Сделать копию</button><button class="sec" data-a="lt">Позже</button></div></div>':'';
 const fmt=n=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
 const money=(n,t)=>(t?(t=='e'?'- ':'+ '):'')+fmt(n)+' '+S.cur;
 let tab='e',q='',sq=false,per='m',open='e',ed=null,sht='e',selCat='',armD=false;
@@ -139,7 +147,7 @@ function rows(){
 }
 function list(){
   return '<header><button class="rb" data-a="sq" aria-label="Поиск"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></svg></button><h1>'+(tab=='e'?'Расходы':'Доходы')+'</h1><button class="rb" data-a="add" aria-label="Добавить запись">+</button></header>'
-  +(sq?'<input id="q" class="fld" placeholder="Категория или комментарий" value="'+esc(q)+'">':'')+'<div id="lst">'+rows()+'</div>';
+  +bn()+(sq?'<input id="q" class="fld" placeholder="Категория или комментарий" value="'+esc(q)+'">':'')+'<div id="lst">'+rows()+'</div>';
 }
 function stat(){
   const ok=i=>per=='a'||i.date.startsWith(per=='y'?''+y:y+'-'+pad(m+1));
@@ -166,7 +174,7 @@ function sett(){
   +'<h2>Категории расходов</h2><div class="card">'+cs('e')+'</div>'
   +'<h2>Категории доходов</h2><div class="card">'+cs('i')+'</div>'
   +'<h2>Валюта</h2><div class="card"><input class="fld" id="cur" maxlength="4" value="'+esc(S.cur)+'" aria-label="Знак валюты"></div>'
-  +'<h2>Данные</h2><div class="card"><p class="hint">Нажмите JSON или CSV, скопируйте текст и сохраните в заметках. Чтобы вернуть записи, вставьте JSON сюда и нажмите «Добавить из текста».</p><textarea id="bt" class="fld" rows="5" aria-label="Данные"></textarea><div class="row"><button class="sec" data-a="js">JSON</button><button class="sec" data-a="csv">CSV</button><button class="sec" data-a="cp">Копировать</button><button class="sec" data-a="im">Добавить из текста</button></div><p class="hint" id="bmsg" style="margin:10px 0 0"></p></div>';
+  +'<h2>Данные</h2><div class="card"><p class="hint" id="lbk">'+bkText()+'</p><p class="hint">Нажмите JSON или CSV, скопируйте текст и сохраните в заметках. Чтобы вернуть записи, вставьте JSON сюда и нажмите «Добавить из текста».</p><textarea id="bt" class="fld" rows="5" aria-label="Данные"></textarea><div class="row"><button class="sec" data-a="js">JSON</button><button class="sec" data-a="csv">CSV</button><button class="sec" data-a="cp">Копировать</button><button class="sec" data-a="im">Добавить из текста</button></div><p class="hint" id="bmsg" style="margin:10px 0 0"></p></div>';
 }
 function render(){
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab==tab));
@@ -205,8 +213,8 @@ $('#fdl').onclick=()=>{
 const bm=s=>{const n=$('#bmsg');if(n)n.textContent=s};
 async function copyText(){
   const x=$('#bt');if(!x.value){bm('Сначала нажмите JSON или CSV.');return}
-  try{await navigator.clipboard.writeText(x.value);bm('Скопировано.')}
-  catch(e){x.select();try{document.execCommand('copy');bm('Скопировано.')}catch(_){bm('Выделите текст и скопируйте вручную.')}}
+  try{await navigator.clipboard.writeText(x.value);bm('Скопировано.');mark(x.value)}
+  catch(e){x.select();try{document.execCommand('copy');bm('Скопировано.');mark(x.value)}catch(_){bm('Выделите текст и скопируйте вручную.')}}
 }
 function importText(){
   try{
@@ -235,6 +243,8 @@ document.addEventListener('click',e=>{
     case 'ac':{const v=$('#nc'+d.t).value.trim();if(v&&!S.cats[d.t].includes(v)){S.cats[d.t].push(v);save();render()}break}
     case 'js':$('#bt').value=JSON.stringify(S.items);bm('');break;
     case 'csv':$('#bt').value='date,type,category,amount,comment\n'+S.items.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(i=>[i.date,i.t=='e'?'expense':'income','"'+i.cat.replace(/"/g,'""')+'"',i.amt,'"'+i.note.replace(/"/g,'""')+'"'].join(',')).join('\n');bm('');break;
+    case 'bk':tab='c';render();$('#bt').value=JSON.stringify(S.items);bm('Нажмите «Копировать» и сохраните текст в заметках.');$('#bt').scrollIntoView({block:'center'});break;
+    case 'lt':S.snz=addDays(iso(new Date()),7);save();render();break;
     case 'cp':copyText();break;
     case 'im':importText();break;
   }
