@@ -4,9 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Расходы</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Расходы">
@@ -45,6 +42,11 @@ h2{margin:22px 16px 8px;font-size:14px;font-weight:600;color:var(--mute)}
 .chip{border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-weight:600;background:transparent}
 .chip[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
 .chip button{margin-left:6px;color:var(--mute);font-size:16px;padding:0 2px}
+.ct{display:flex;gap:8px;overflow-x:auto;padding:0 16px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.ct::-webkit-scrollbar{display:none}
+.ct .chip{flex:none;white-space:nowrap}
+.sm{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;color:var(--mute);font-size:14px}
+.sm b{font-size:18px;font-variant-numeric:tabular-nums}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row .fld{flex:1;min-width:0;width:auto}
 .sec{border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-weight:600}
@@ -119,7 +121,7 @@ const mark=v=>{if(v.trim()[0]=='['){S.bk=iso(new Date());S.snz='';save();const n
 const bn=()=>due()?'<div class="note bnr"><span>Прошёл месяц с последней резервной копии. Сохраните её, чтобы не потерять записи.</span><div class="row"><button class="sec" data-a="bk">Сделать копию</button><button class="sec" data-a="lt">Позже</button></div></div>':'';
 const fmt=n=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
 const money=(n,t)=>(t?(t=='e'?'- ':'+ '):'')+fmt(n)+' '+S.cur;
-let tab='e',q='',sq=false,per='m',open='e',ed=null,sht='e',selCat='',armD=false;
+let tab='e',q='',sq=false,cf='',per='m',open='e',ed=null,sht='e',selCat='',armD=false;
 const now=new Date();let y=now.getFullYear(),m=now.getMonth();
 
 function calc(s){
@@ -134,11 +136,13 @@ function calc(s){
   const v=ex();return i==s.length&&isFinite(v)?v:NaN;
 }
 
+const catList=()=>{const l=S.cats[tab].slice();S.items.forEach(i=>{if(i.t==tab&&!l.includes(i.cat))l.push(i.cat)});return l};
+const pl=n=>n+' '+(n%10==1&&n%100!=11?'запись':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'записи':'записей');
 function rows(){
   const ql=q.toLowerCase();
-  const a=S.items.filter(i=>i.t==tab&&(!ql||(i.cat+' '+i.note).toLowerCase().includes(ql))).sort((x,z)=>z.date.localeCompare(x.date)||z.id-x.id);
-  if(!a.length)return '<p class="empty">'+(q?'Ничего не найдено.':'Записей пока нет. Нажмите «+», чтобы добавить.')+'</p>';
-  let h='',last='';
+  const a=S.items.filter(i=>i.t==tab&&(!cf||i.cat===cf)&&(!ql||(i.cat+' '+i.note).toLowerCase().includes(ql))).sort((x,z)=>z.date.localeCompare(x.date)||z.id-x.id);
+  if(!a.length)return '<p class="empty">'+(q?'Ничего не найдено.':cf?'В этой категории записей пока нет.':'Записей пока нет. Нажмите «+», чтобы добавить.')+'</p>';
+  let h=cf?'<div class="sm"><span>'+pl(a.length)+'</span><b class="'+tab+'">'+money(a.reduce((s,i)=>s+i.amt,0))+'</b></div>':'',last='';
   a.forEach(i=>{
     if(i.date!==last){last=i.date;h+='<div class="dh">'+new Date(i.date+'T00:00:00').toLocaleDateString('ru-RU',{day:'2-digit',month:'short'}).toUpperCase()+'</div>'}
     h+='<button class="rw" data-id="'+i.id+'"><span class="l"><b>'+esc(i.cat)+'</b>'+(i.note?'<small>'+esc(i.note)+'</small>':'')+'</span><span class="r"><span class="mo">'+i.date.split('-').reverse().join('.')+'</span><span class="'+tab+'">'+money(i.amt,tab)+'</span></span></button>';
@@ -146,8 +150,9 @@ function rows(){
   return h;
 }
 function list(){
+  const cl=catList();if(cf&&!cl.includes(cf))cf='';
   return '<header><button class="rb" data-a="sq" aria-label="Поиск"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></svg></button><h1>'+(tab=='e'?'Расходы':'Доходы')+'</h1><button class="rb" data-a="add" aria-label="Добавить запись">+</button></header>'
-  +bn()+(sq?'<input id="q" class="fld" placeholder="Категория или комментарий" value="'+esc(q)+'">':'')+'<div id="lst">'+rows()+'</div>';
+  +bn()+(sq?'<input id="q" class="fld" placeholder="Категория или комментарий" value="'+esc(q)+'">':'')+'<div class="ct">'+[''].concat(cl).map(c=>'<button class="chip" data-a="cf" data-c="'+esc(c)+'" aria-pressed="'+(c===cf)+'">'+(c?esc(c):'Все')+'</button>').join('')+'</div><div id="lst">'+rows()+'</div>';
 }
 function stat(){
   const ok=i=>per=='a'||i.date.startsWith(per=='y'?''+y:y+'-'+pad(m+1));
@@ -188,7 +193,7 @@ function openSheet(r){
   ed=r||null;armD=false;sht=r?r.t:tab;
   if(!S.cats[sht].length)S.cats[sht]=['Другое'];
   if(r&&!S.cats[sht].includes(r.cat))S.cats[sht]=S.cats[sht].concat([r.cat]);
-  selCat=r?r.cat:S.cats[sht][0];
+  selCat=r?r.cat:(cf&&S.cats[sht].includes(cf)?cf:S.cats[sht][0]);
   $('#shT').textContent=(r?'Изменить ':'Новый ')+(sht=='e'?'расход':'доход');
   $('#fa').value=r?String(r.amt).replace('.',','):'';
   $('#fn').value=r?r.note:'';$('#fd').value=r?r.date:iso(new Date());
@@ -229,11 +234,12 @@ function shift(d){if(per=='y'){y+=d}else{m+=d;if(m<0){m=11;y--}if(m>11){m=0;y++}
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a],[data-tab],.rw');if(!b)return;
   const d=b.dataset;
-  if(d.tab){tab=d.tab;q='';sq=false;render();return}
+  if(d.tab){tab=d.tab;q='';sq=false;cf='';render();return}
   if(b.classList.contains('rw')){openSheet(S.items.find(i=>i.id==d.id));return}
   switch(d.a){
     case 'add':openSheet();break;
     case 'sq':sq=!sq;if(!sq)q='';render();if(sq)$('#q').focus();break;
+    case 'cf':{const s=$('.ct'),x=s?s.scrollLeft:0;cf=d.c;render();const n=$('.ct');if(n)n.scrollLeft=x;break}
     case 'pc':selCat=S.cats[sht][+d.k];chipsSheet();break;
     case 'per':per=d.k;render();break;
     case 'pv':shift(-1);break;
@@ -256,7 +262,6 @@ document.addEventListener('input',e=>{
   else if(id=='cur'){S.cur=e.target.value.trim()||'₴';save()}
 });
 render();
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 </body>
 </html>
