@@ -60,8 +60,8 @@ textarea.fld{font-size:13px;margin-bottom:8px}
 .sr{display:flex;justify-content:space-between;align-items:center;width:100%;background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;text-align:left}
 .sr .mute{font-size:16px;font-weight:500}
 .bd{background:var(--card);padding:4px 16px 16px}
-.br{margin-top:12px}.br>div:first-child{display:flex;justify-content:space-between;margin-bottom:5px}
-.bar{height:6px;border-radius:3px;background:var(--line)}
+.br{display:block;width:100%;text-align:left;margin-top:4px;padding:8px 0 4px}.br>.bt{display:flex;justify-content:space-between;margin-bottom:5px}
+.bar{display:block;height:6px;border-radius:3px;background:var(--line)}
 .bar i{display:block;height:100%;border-radius:3px;background:currentColor}
 #tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));width:calc(100% - 24px);max-width:496px;display:flex;gap:4px;padding:6px;border-radius:26px;background:var(--card);border:1px solid var(--line)}
 #tabs button{flex:1;padding:12px 4px;border-radius:20px;font-size:13px;font-weight:700;color:var(--mute)}
@@ -121,7 +121,7 @@ const mark=v=>{if(v.trim()[0]=='['){S.bk=iso(new Date());S.snz='';save();const n
 const bn=()=>due()?'<div class="note bnr"><span>Прошёл месяц с последней резервной копии. Сохраните её, чтобы не потерять записи.</span><div class="row"><button class="sec" data-a="bk">Сделать копию</button><button class="sec" data-a="lt">Позже</button></div></div>':'';
 const fmt=n=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
 const money=(n,t)=>(t?(t=='e'?'- ':'+ '):'')+fmt(n)+' '+S.cur;
-let tab='e',q='',sq=false,cf='',per='m',open='e',ed=null,sht='e',selCat='',armD=false;
+let tab='e',q='',sq=false,cf='',scat=null,per='m',open='e',ed=null,sht='e',selCat='',armD=false;
 const now=new Date();let y=now.getFullYear(),m=now.getMonth();
 
 function calc(s){
@@ -142,13 +142,17 @@ function rows(){
   const ql=q.toLowerCase();
   const a=S.items.filter(i=>i.t==tab&&(!cf||i.cat===cf)&&(!ql||(i.cat+' '+i.note).toLowerCase().includes(ql))).sort((x,z)=>z.date.localeCompare(x.date)||z.id-x.id);
   if(!a.length)return '<p class="empty">'+(q?'Ничего не найдено.':cf?'В этой категории записей пока нет.':'Записей пока нет. Нажмите «+», чтобы добавить.')+'</p>';
-  let h=cf?'<div class="sm"><span>'+pl(a.length)+'</span><b class="'+tab+'">'+money(a.reduce((s,i)=>s+i.amt,0))+'</b></div>':'',last='';
+  return (cf?sumBar(a,tab):'')+itemRows(a);
+}
+const sumBar=(a,t)=>'<div class="sm"><span>'+pl(a.length)+'</span><b class="'+t+'">'+money(a.reduce((s,i)=>s+i.amt,0),t)+'</b></div>';
+const itemRows=a=>{
+  let h='',last='';
   a.forEach(i=>{
     if(i.date!==last){last=i.date;h+='<div class="dh">'+new Date(i.date+'T00:00:00').toLocaleDateString('ru-RU',{day:'2-digit',month:'short'}).toUpperCase()+'</div>'}
-    h+='<button class="rw" data-id="'+i.id+'"><span class="l"><b>'+esc(i.cat)+'</b>'+(i.note?'<small>'+esc(i.note)+'</small>':'')+'</span><span class="r"><span class="mo">'+i.date.split('-').reverse().join('.')+'</span><span class="'+tab+'">'+money(i.amt,tab)+'</span></span></button>';
+    h+='<button class="rw" data-id="'+i.id+'"><span class="l"><b>'+esc(i.cat)+'</b>'+(i.note?'<small>'+esc(i.note)+'</small>':'')+'</span><span class="r"><span class="mo">'+i.date.split('-').reverse().join('.')+'</span><span class="'+i.t+'">'+money(i.amt,i.t)+'</span></span></button>';
   });
   return h;
-}
+};
 function list(){
   const cl=catList();if(cf&&!cl.includes(cf))cf='';
   return '<header><button class="rb" data-a="sq" aria-label="Поиск"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></svg></button><h1>'+(tab=='e'?'Расходы':'Доходы')+'</h1><button class="rb" data-a="add" aria-label="Добавить запись">+</button></header>'
@@ -163,7 +167,7 @@ function stat(){
     let h='<h2>'+n+'</h2><button class="sr" data-a="op" data-k="'+t+'"><span class="'+t+'">'+money(tot)+'</span><span class="mute">'+T(t).length+' ›</span></button>';
     if(open==t&&tot>0){
       const by={};T(t).forEach(i=>by[i.cat]=(by[i.cat]||0)+i.amt);
-      h+='<div class="bd">'+Object.entries(by).sort((p,r)=>r[1]-p[1]).map(([c,v])=>'<div class="br"><div><span>'+esc(c)+'</span><b>'+money(v)+'</b></div><div class="bar"><i class="'+t+'" style="width:'+Math.max(2,Math.round(v/tot*100))+'%"></i></div></div>').join('')+'</div>';
+      h+='<div class="bd">'+Object.entries(by).sort((p,r)=>r[1]-p[1]).map(([c,v])=>'<button class="br" data-a="sc" data-t="'+t+'" data-c="'+esc(c)+'"><span class="bt"><span>'+esc(c)+' <span class="mute">›</span></span><b>'+money(v)+'</b></span><span class="bar"><i class="'+t+'" style="width:'+Math.max(2,Math.round(v/tot*100))+'%"></i></span></button>').join('')+'</div>';
     }
     return h;
   };
@@ -171,6 +175,15 @@ function stat(){
   +'<div class="seg">'+[['m','Месяц'],['y','Год'],['a','Всё время']].map(([k,n])=>'<button data-a="per" data-k="'+k+'" class="'+(per==k?'on':'')+'">'+n+'</button>').join('')+'</div>'
   +(per!='a'?'<div class="pn"><button class="rb" data-a="pv" aria-label="Назад">‹</button><span>'+lab+'</span><button class="rb" data-a="nx" aria-label="Вперёд">›</button></div>':'')
   +blk('i','Доходы')+blk('e','Расходы')+'<h2>Баланс</h2><div class="sr"><span>'+money(sm('i')-sm('e'))+'</span></div>';
+}
+function catView(){
+  const t=scat.t,c=scat.c;
+  const ok=i=>per=='a'||i.date.startsWith(per=='y'?''+y:y+'-'+pad(m+1));
+  const a=S.items.filter(i=>i.t==t&&i.cat===c&&ok(i)).sort((x,z)=>z.date.localeCompare(x.date)||z.id-x.id);
+  const lab=per=='y'?''+y:new Date(y,m,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
+  return '<header><button class="rb" data-a="sb" aria-label="К статистике">‹</button><h1>'+esc(c)+'</h1><span></span></header>'
+  +(per!='a'?'<div class="pn"><button class="rb" data-a="pv" aria-label="Назад">‹</button><span>'+lab+'</span><button class="rb" data-a="nx" aria-label="Вперёд">›</button></div>':'<p class="hint" style="text-align:center;margin:0">Всё время</p>')
+  +(a.length?sumBar(a,t)+itemRows(a):'<p class="empty">За этот период записей нет.</p>');
 }
 function sett(){
   const cs=t=>'<div class="chips">'+S.cats[t].map((c,k)=>'<span class="chip">'+esc(c)+'<button data-a="dc" data-t="'+t+'" data-k="'+k+'" aria-label="Удалить категорию">×</button></span>').join('')+'</div><div class="row"><input class="fld" id="nc'+t+'" placeholder="Новая категория" maxlength="30"><button class="sec" data-a="ac" data-t="'+t+'">Добавить</button></div>';
@@ -183,7 +196,7 @@ function sett(){
 }
 function render(){
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab==tab));
-  $('#app').innerHTML=tab=='s'?stat():tab=='c'?sett():list();
+  $('#app').innerHTML=tab=='s'?(scat?catView():stat()):tab=='c'?sett():list();
 }
 
 function chipsSheet(){
@@ -234,12 +247,14 @@ function shift(d){if(per=='y'){y+=d}else{m+=d;if(m<0){m=11;y--}if(m>11){m=0;y++}
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a],[data-tab],.rw');if(!b)return;
   const d=b.dataset;
-  if(d.tab){tab=d.tab;q='';sq=false;cf='';render();return}
+  if(d.tab){tab=d.tab;q='';sq=false;cf='';scat=null;render();return}
   if(b.classList.contains('rw')){openSheet(S.items.find(i=>i.id==d.id));return}
   switch(d.a){
     case 'add':openSheet();break;
     case 'sq':sq=!sq;if(!sq)q='';render();if(sq)$('#q').focus();break;
     case 'cf':{const s=$('.ct'),x=s?s.scrollLeft:0;cf=d.c;render();const n=$('.ct');if(n)n.scrollLeft=x;break}
+    case 'sc':scat={t:d.t,c:d.c};render();window.scrollTo(0,0);break;
+    case 'sb':scat=null;render();break;
     case 'pc':selCat=S.cats[sht][+d.k];chipsSheet();break;
     case 'per':per=d.k;render();break;
     case 'pv':shift(-1);break;
