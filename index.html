@@ -71,6 +71,9 @@ textarea.fld{font-size:13px;margin-bottom:8px}
 .sheet h2{margin:0 0 10px;font-size:17px;color:var(--ink)}
 #fa{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
 #fr{min-height:22px;margin:4px 2px 10px;color:var(--mute)}
+.ops{display:flex;gap:8px;margin:0 0 10px}
+.op{flex:1;padding:11px 0;border-radius:12px;background:var(--key,var(--bg));font-size:22px;font-weight:600;line-height:1}
+.op.eq{background:var(--blue);color:#fff}
 .sheet .fld{margin-bottom:10px;background:var(--bg)}
 .btns{display:flex;gap:8px;margin-top:4px}
 .pri{flex:2;background:var(--blue);color:#fff;border-radius:12px;padding:13px;font-weight:700}
@@ -92,6 +95,7 @@ textarea.fld{font-size:13px;margin-bottom:8px}
     <h2 id="shT"></h2>
     <input id="fa" class="fld" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Сумма">
     <div id="fr"></div>
+    <div class="ops" id="ops"><button type="button" class="op" data-a="op" data-o="+" aria-label="Плюс">+</button><button type="button" class="op" data-a="op" data-o="−" aria-label="Минус">−</button><button type="button" class="op" data-a="op" data-o="×" aria-label="Умножить">×</button><button type="button" class="op" data-a="op" data-o="÷" aria-label="Разделить">÷</button><button type="button" class="op eq" data-a="eq" aria-label="Посчитать">=</button></div>
     <div class="chips" id="fc"></div>
     <input id="fn" class="fld" maxlength="60" placeholder="Комментарий" aria-label="Комментарий">
     <input id="fd" class="fld" type="date" aria-label="Дата">
@@ -125,7 +129,7 @@ let tab='e',q='',sq=false,cf='',scat=null,per='m',open='e',ed=null,sht='e',selCa
 const now=new Date();let y=now.getFullYear(),m=now.getMonth();
 
 function calc(s){
-  s=s.replace(/,/g,'.').replace(/\s/g,'');let i=0;
+  s=s.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/,/g,'.').replace(/\s/g,'');let i=0;
   const ex=()=>{let v=tm();while(s[i]=='+'||s[i]=='-'){const o=s[i++],r=tm();v=o=='+'?v+r:v-r}return v};
   const tm=()=>{let v=fc();while(s[i]=='*'||s[i]=='/'){const o=s[i++],r=fc();v=o=='*'?v*r:v/r}return v};
   const fc=()=>{
@@ -217,12 +221,28 @@ function openSheet(r){
 const closeSheet=()=>{$('#sh').hidden=true;ed=null};
 function saveSheet(){
   const v=calc($('#fa').value);
-  if(!(v>0)){$('#fm').textContent='Введите сумму больше нуля. Можно считать: 120+45*2.';$('#fa').focus();return}
+  if(!(v>0)){$('#fm').textContent='Введите сумму больше нуля. Можно считать: 120+45×2.';$('#fa').focus();return}
   const rec={id:ed?ed.id:Date.now(),t:sht,amt:Math.round(v*100)/100,cat:selCat||'Другое',note:$('#fn').value.trim(),date:$('#fd').value||iso(new Date())};
   if(ed)S.items[S.items.indexOf(ed)]=rec;else S.items.push(rec);
   save();closeSheet();render();
 }
 $('#fs').onclick=saveSheet;$('#fx').onclick=closeSheet;
+$('#ops').addEventListener('pointerdown',e=>e.preventDefault());
+function insOp(o){
+  const f=$('#fa'),v=f.value;let a=f.selectionStart,b=f.selectionEnd;
+  if(a==null){a=b=v.length}
+  let L=v.slice(0,a);const R=v.slice(b);
+  if(/[+−×÷*/-]$/.test(L))L=L.slice(0,-1);
+  if(!L.trim())return;
+  f.value=L+o+R;const p=L.length+1;f.focus();f.setSelectionRange(p,p);
+  f.dispatchEvent(new Event('input',{bubbles:true}));$('#fm').textContent='';
+}
+function eqSheet(){
+  const f=$('#fa');if(!f.value.trim())return;
+  const v=calc(f.value);
+  if(v!=v){$('#fm').textContent='Не удаётся посчитать выражение.';return}
+  f.value=String(Math.round(v*100)/100).replace('.',',');$('#fr').textContent='';$('#fm').textContent='';f.focus();
+}
 $('#fdl').onclick=()=>{
   if(!armD){armD=true;$('#fdl').textContent='Точно удалить?';return}
   S.items=S.items.filter(i=>i!==ed);save();closeSheet();render();
@@ -253,6 +273,8 @@ document.addEventListener('click',e=>{
     case 'add':openSheet();break;
     case 'sq':sq=!sq;if(!sq)q='';render();if(sq)$('#q').focus();break;
     case 'cf':{const s=$('.ct'),x=s?s.scrollLeft:0;cf=d.c;render();const n=$('.ct');if(n)n.scrollLeft=x;break}
+    case 'op':insOp(d.o);break;
+    case 'eq':eqSheet();break;
     case 'sc':scat={t:d.t,c:d.c};render();window.scrollTo(0,0);break;
     case 'sb':scat=null;render();break;
     case 'pc':selCat=S.cats[sht][+d.k];chipsSheet();break;
@@ -273,7 +295,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
   const id=e.target.id;
   if(id=='q'){q=e.target.value;$('#lst').innerHTML=rows()}
-  else if(id=='fa'){const v=calc(e.target.value);$('#fr').textContent=/[-+*/()]/.test(e.target.value.replace(/^-/,''))&&v==v?'= '+fmt(v)+' '+S.cur:''}
+  else if(id=='fa'){const v=calc(e.target.value);$('#fr').textContent=/[-+*/()×÷−]/.test(e.target.value.replace(/^-/,''))&&v==v?'= '+fmt(v)+' '+S.cur:''}
   else if(id=='cur'){S.cur=e.target.value.trim()||'₴';save()}
 });
 render();
